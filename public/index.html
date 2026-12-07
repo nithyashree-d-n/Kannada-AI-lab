@@ -11,35 +11,19 @@
   <header class="topbar">
     <a class="brand" href="#top" aria-label="ಕನ್ನಡ AI Lab ಮುಖಪುಟ"><span class="brand-mark">ಕ</span><span>Kannada <b>AI Lab</b></span></a>
     <div class="header-actions">
-      <div id="providerSwitch" class="pill-toggle" role="group" aria-label="AI Model Provider">
-        <button type="button" data-provider="auto" class="active">Auto</button>
-        <button type="button" data-provider="gemini">Gemini</button>
-        <button type="button" data-provider="bhashini">BHASHINI</button>
-      </div>
       <button id="languageToggle" class="pill-toggle" type="button" aria-label="Switch interface language"><span class="active" data-language="kn">ಕನ್ನಡ</span><span data-language="en">English</span></button>
       <button id="themeToggle" class="icon-button" type="button" aria-label="Switch color theme"><span id="themeIcon">☾</span></button>
     </div>
   </header>
   <main id="top">
     <section class="hero">
-      <div class="hero-copy">
-        <h1 data-i18n="heroTitle">ಕನ್ನಡಕ್ಕೆ ಹೊಸ ಧ್ವನಿ,<br><em>ಹೊಸ ಲಿಪಿ, ಹೊಸ ದಾರಿ.</em></h1>
-      </div>
+      <div class="hero-copy"><h1 data-i18n="heroTitle">ಕನ್ನಡದ ಭಾಷಾ ಪರಿಕರಗಳು,<br><em>ಒಂದೇ ಸರಳ ಜಾಗದಲ್ಲಿ.</em></h1><p data-i18n="heroSubtitle">ಬರೆದು, ಮಾತನಾಡಿ, ಚಿತ್ರ ಅಥವಾ ಧ್ವನಿಯಿಂದ ಕನ್ನಡದ ಕೆಲಸ ಮಾಡಿ.</p></div>
       <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><span class="glyph glyph-a">ಅ</span><span class="glyph glyph-b">ಕ</span><span class="glyph glyph-c">ಕನ್ನಡ</span><span class="spark">✳</span></div>
     </section>
     <section class="tools-section" id="tools">
-      <div class="section-heading"><div><h2 data-i18n="toolsTitle">ಒಂದು ಪರಿಕರ ಆರಿಸಿ</h2></div><button id="resetButton" class="reset-button" type="button"><span>↻</span><span data-i18n="reset">ಮರುಹೊಂದಿಸಿ</span></button></div>
+      <div class="section-heading"><div><h2 data-i18n="toolsTitle">ನಿಮಗೆ ಬೇಕಾದ ಕೆಲಸ ಆರಿಸಿ</h2><p data-i18n="toolsSubtitle">ಪಠ್ಯ, ಧ್ವನಿ, ಚಿತ್ರ ಮತ್ತು ವೀಡಿಯೊ ಪರಿಕರಗಳು</p></div><button id="resetButton" class="reset-button" type="button"><span>↻</span><span data-i18n="reset">ಮರುಹೊಂದಿಸಿ</span></button></div>
       <div class="workspace">
-        <aside class="tool-list" role="tablist" aria-label="AI capabilities">
-          <button class="tool-tab selected" role="tab" aria-selected="true" data-tool="transliteration"><span class="tab-icon coral">ಅ</span><span class="tab-copy"><b data-i18n="toolTranslit">ಲಿಪ್ಯಂತರ</b><small data-i18n="toolTranslitShort">ಕನ್ನಡ ↔ ರೋಮನ್</small></span><span class="tab-state" data-cap-state="transliteration">···</span></button>
-          <button class="tool-tab" role="tab" aria-selected="false" data-tool="translation"><span class="tab-icon blue">⇄</span><span class="tab-copy"><b data-i18n="toolTranslate">ಅನುವಾದ</b><small data-i18n="toolTranslateShort">ಕನ್ನಡ · ಇಂಗ್ಲಿಷ್ · ಹಿಂದಿ</small></span><span class="tab-state" data-cap-state="translation">···</span></button>
-          <button class="tool-tab" role="tab" aria-selected="false" data-tool="asr"><span class="tab-icon violet">◖</span><span class="tab-copy"><b data-i18n="toolAsr">ಧ್ವನಿಯಿಂದ ಪಠ್ಯ</b><small data-i18n="toolAsrShort">ಮಾತನ್ನು ಬರಹವಾಗಿಸಿ</small></span><span class="tab-state" data-cap-state="asr">···</span></button>
-          <button class="tool-tab" role="tab" aria-selected="false" data-tool="tts"><span class="tab-icon green">♫</span><span class="tab-copy"><b data-i18n="toolTts">ಪಠ್ಯದಿಂದ ಧ್ವನಿ</b><small data-i18n="toolTtsShort">ಪಠ್ಯವನ್ನು ಕೇಳಿ</small></span><span class="tab-state" data-cap-state="tts">···</span></button>
-          <button class="tool-tab" role="tab" aria-selected="false" data-tool="speechTranslation"><span class="tab-icon amber">⟿</span><span class="tab-copy"><b data-i18n="toolSpeech">ಧ್ವನಿ ಅನುವಾದ</b><small data-i18n="toolSpeechShort">ಮಾತು → ಅನುವಾದ → ಧ್ವನಿ</small></span><span class="tab-state" data-cap-state="speechTranslation">···</span></button>
-          <button class="tool-tab" role="tab" aria-selected="false" data-tool="ner"><span class="tab-icon pink">✳</span><span class="tab-copy"><b data-i18n="toolNer">ಹೆಸರಿನ ಗುರುತಿಸುವಿಕೆ</b><small data-i18n="toolNerShort">ವ್ಯಕ್ತಿ · ಸ್ಥಳ · ಸಂಸ್ಥೆ</small></span><span class="tab-state" data-cap-state="ner">···</span></button>
-          <button class="tool-tab" role="tab" aria-selected="false" data-tool="imageGen"><span class="tab-icon amber">✦</span><span class="tab-copy"><b data-i18n="toolImage">ಚಿತ್ರ ರಚನೆ</b><small data-i18n="toolImageShort">ಪಠ್ಯದಿಂದ ಚಿತ್ರ</small></span><span class="tab-state" data-cap-state="imageGen">···</span></button>
-          <button class="tool-tab" role="tab" aria-selected="false" data-tool="assistant"><span class="tab-icon green">◈</span><span class="tab-copy"><b data-i18n="toolAssistant">AI ಸಹಾಯಕ</b><small data-i18n="toolAssistantShort">ಕನ್ನಡ · ಇಂಗ್ಲಿಷ್ ಯಾವುದೇ ಕಾರ್ಯ</small></span><span class="tab-state" data-cap-state="assistant">···</span></button>
-        </aside>
+        <aside class="tool-list" aria-label="Tools"><label class="search-label"><span data-i18n="searchLabel">ಪರಿಕರ ಹುಡುಕಿ</span><input id="toolSearch" type="search" placeholder="ಹುಡುಕಿ / Search" autocomplete="off"></label><nav id="categoryFilters" class="category-filters" aria-label="Categories"></nav><div id="toolNav" class="tool-nav"></div></aside>
         <section class="demo-panel" role="tabpanel" aria-labelledby="activeToolTitle">
           <div class="demo-head"><div><h3 id="activeToolTitle">ಲಿಪ್ಯಂತರ</h3></div><div id="taskStatus" class="task-status"><span class="status-led"></span><span data-i18n="statusChecking">ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...</span></div></div>
           <p id="toolExplanation" class="explanation"></p>
@@ -49,6 +33,6 @@
       </div>
     </section>
   </main>
-  <footer><span>ಕನ್ನಡ AI Lab</span></footer>
+  <footer><span>ಕನ್ನಡ AI Lab</span><span data-i18n="footerText">ನಿಮ್ಮ ಭಾಷೆ, ನಿಮ್ಮ ರೀತಿಯಲ್ಲಿ.</span></footer>
   <script type="module" src="/app.js"></script>
 </body></html>
