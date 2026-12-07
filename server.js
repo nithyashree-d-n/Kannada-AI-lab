@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { credentialsReady, discover, metadata } from './server/bhashini.js';
 import { adapters } from './server/adapters.js';
+import { geminiReady, geminiAdapters, geminiMetadata } from './server/gemini.js';
 
 try { process.loadEnvFile('.env'); } catch { /* .env is optional; platform environment variables also work. */ }
 
@@ -23,9 +24,14 @@ const specs = {
   ],
   ner: [{ taskType: 'ner', sourceLanguage: 'kn' }]
 };
+const geminiOnlyTools = new Set(['imageGen', 'assistant']);
+const allTools = [...Object.keys(specs), ...geminiOnlyTools];
 function requestedFor(tool, direction = 'kn-to-en') {
   if (tool === 'transliteration') return [{ taskType: 'transliteration', sourceLanguage: direction === 'kn-to-en' ? 'kn' : 'en' }];
-  if (tool === 'translation') return [{ taskType: 'translation', sourceLanguage: direction === 'en-to-kn' ? 'en' : 'kn', targetLanguage: direction === 'en-to-kn' ? 'kn' : 'en' }];
+  if (tool === 'translation') {
+    const [sourceLanguage = 'kn', targetLanguage = 'en'] = String(direction || 'kn-to-en').split('-to-');
+    return [{ taskType: 'translation', sourceLanguage, targetLanguage }];
+  }
   if (tool === 'speechTranslation') {
     const [sourceLanguage, targetLanguage] = direction === 'en-to-kn' ? ['en', 'kn'] : ['kn', 'en'];
     return [{ taskType: 'asr', sourceLanguage }, { taskType: 'translation', sourceLanguage, targetLanguage }, { taskType: 'tts', sourceLanguage: targetLanguage }];
@@ -43,32 +49,74 @@ async function bodyOf(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   if (req.method === 'GET' && url.pathname === '/api/status') {
-    if (!credentialsReady()) return json(res, 200, { connected: false, maxAudioBytes: maxAudio, reason: 'missing-credentials' });
-    const checks = await Promise.all(Object.keys(specs).map(async key => {
-      const directions = ['transliteration', 'translation', 'speechTranslation'].includes(key)
-        ? ['kn-to-en', 'en-to-kn'] : ['kn-to-en'];
-      const found = await Promise.all(directions.map(direction => discover(requestedFor(key, direction))));
-      return [key, found.every(Boolean) ? { available: true } : { available: false }];
+    const bhashiniReady = credentialsReady();
+    const geminiConnected = geminiReady();
+    let bhashiniResults = {};
+    if (bhashiniReady) {
+      const checks = await Promise.all(Object.keys(specs).map(async key => {
+        const directions = ['transliteration', 'translation', 'speechTranslation'].includes(key)
+          ? ['kn-to-en', 'en-to-kn'] : ['kn-to-en'];
+        const found = await Promise.all(directions.map(direction => discover(requestedFor(key, direction))));
+        return [key, found.every(Boolean) ? { available: true } : { available: false }];
+      }));
+      bhashiniResults = Object.fromEntries(checks);
+    }
+    const results = Object.fromEntries(allTools.map(key => {
+      const bhashini = Boolean(bhashiniResults[key]?.available);
+      const gemini = geminiConnected;
+      const providers = [...(bhashini ? ['bhashini'] : []), ...(gemini ? ['gemini'] : [])];
+      return [key, { available: bhashini || gemini, bhashini, gemini, providers }];
     }));
-    const results = Object.fromEntries(checks);
-    return json(res, 200, { connected: Object.values(results).some(v => v.available), results, maxAudioBytes: maxAudio });
+    const bhashiniConnected = Object.values(bhashiniResults).some(v => v.available);
+    const connected = Object.values(results).some(v => v.available);
+    return json(res, 200, {
+      connected,
+      bhashiniConnected,
+      geminiConnected,
+      results,
+      maxAudioBytes: maxAudio,
+      ...(!connected ? { reason: 'missing-credentials' } : {})
+    });
   }
   if (req.method === 'POST' && url.pathname === '/api/run') {
     try {
       const input = await bodyOf(req);
       const tool = input.tool;
-      if (!specs[tool] || !adapters[tool]) return json(res, 400, { error: 'Unsupported capability' });
+      if (!allTools.includes(tool)) return json(res, 400, { error: 'Unsupported capability' });
       if (tool === 'asr' || tool === 'speechTranslation') {
         if (!input.audio?.content) return json(res, 400, { error: 'Choose or record an audio file first.' });
         if (Buffer.byteLength(input.audio.content, 'base64') > maxAudio) return json(res, 413, { error: 'Audio file exceeds the upload limit.' });
+      } else if (tool === 'translation') {
+        if (input.image?.content && Buffer.byteLength(input.image.content, 'base64') > maxAudio) return json(res, 413, { error: 'Image file exceeds the upload limit.' });
+        if (!input.image?.content && !String(input.text || '').trim()) return json(res, 400, { error: 'Enter text or upload an image first.' });
+      } else if (tool === 'assistant') {
+        if (input.audio?.content && Buffer.byteLength(input.audio.content, 'base64') > maxAudio) return json(res, 413, { error: 'Audio file exceeds the upload limit.' });
+        if (!input.audio?.content && !String(input.text || '').trim()) return json(res, 400, { error: 'Enter a prompt or record audio first.' });
       } else if (!String(input.text || '').trim()) return json(res, 400, { error: 'Enter some text first.' });
-      const discovered = await discover(requestedFor(tool, input.direction));
-      if (!discovered) return json(res, 503, { error: 'No compatible Kannada pipeline is configured.' });
-      const result = await adapters[tool]({ ...input, discovered });
-      return json(res, 200, { result, metadata: metadata(discovered) });
+
+      const requestedProvider = input.provider || 'auto';
+      const useGeminiOnly = geminiOnlyTools.has(tool) || requestedProvider === 'gemini' || (tool === 'translation' && Boolean(input.image?.content));
+
+      if (!useGeminiOnly && specs[tool] && adapters[tool]) {
+        const discovered = await discover(requestedFor(tool, input.direction));
+        if (discovered) {
+          const result = await adapters[tool]({ ...input, discovered });
+          return json(res, 200, { result, metadata: metadata(discovered) });
+        }
+        if (requestedProvider === 'bhashini') {
+          return json(res, 503, { error: 'No compatible Kannada pipeline is configured.' });
+        }
+      }
+
+      if (geminiReady() && geminiAdapters[tool]) {
+        const result = await geminiAdapters[tool](input);
+        return json(res, 200, { result, metadata: geminiMetadata(tool, result) });
+      }
+
+      return json(res, 503, { error: 'No compatible Kannada pipeline is configured.' });
     } catch (error) {
       const status = error.message === 'Request too large' ? 413 : 502;
-      return json(res, status, { code: error.message?.toLowerCase().includes('timed out') ? 'timeout' : 'network', error: error.message || 'BHASHINI request failed' });
+      return json(res, status, { code: error.message?.toLowerCase().includes('timed out') ? 'timeout' : 'network', error: error.message || 'Model request failed' });
     }
   }
   if (req.method === 'GET') {
