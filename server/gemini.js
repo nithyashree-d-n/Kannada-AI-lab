@@ -31,27 +31,40 @@ function mimeFor(format, fallback = 'application/octet-stream') {
 }
 
 async function request(url, body, headers = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs());
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key(), ...headers },
-      body: JSON.stringify(body), signal: controller.signal
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const message = result.error?.message || `Gemini request returned HTTP ${response.status}`;
-      const error = new Error(message);
-      error.status = response.status;
+  for (let attempt = 0; ; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs());
+    let shouldRetry = false;
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key(), ...headers },
+        body: JSON.stringify(body), signal: controller.signal
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = result.error?.message || `Gemini request returned HTTP ${response.status}`;
+        const error = new Error(message);
+        error.status = response.status;
+        if (response.status === 503 && attempt < 2) {
+          shouldRetry = true;
+        } else {
+          throw error;
+        }
+      } else {
+        return result;
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') throw new Error('Gemini request timed out');
       throw error;
+    } finally {
+      clearTimeout(timer);
     }
-    return result;
-  } catch (error) {
-    if (error.name === 'AbortError') throw new Error('Gemini request timed out');
-    throw error;
-  } finally {
-    clearTimeout(timer);
+
+    if (shouldRetry) {
+      const delayMs = 1000 * (2 ** attempt) + Math.floor(Math.random() * 250);
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
   }
 }
 
@@ -131,7 +144,11 @@ async function transcribe(audio, options = {}) {
     } : {};
     const result = await request(`${API}/interactions`, {
       model: transcribeModel(),
-      input: [{ type: 'file', file_uri: file.uri }],
+      input: [{
+        type: 'audio',
+        uri: file.uri,
+        mime_type: file.mimeType || mimeFor(audio.mimeType || audio.format, 'audio/wav')
+      }],
       ...(Object.keys(generation_config).length ? { generation_config } : {})
     });
     const words = (result.steps || []).flatMap(step => step.content || []).flatMap(content => content.annotations || [])
